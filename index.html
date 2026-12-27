@@ -1,0 +1,1361 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0d1017">
+  <title>ASCII Magic — Video to ASCII Studio</title>
+  <meta name="description" content="ASCII Magic is an in-browser video editing tool that converts videos, webcam feeds, and images into customizable ASCII art with timeline trimming, color grading, split compare, and video export.">
+
+  <!-- Modular Stylesheets -->
+  <link rel="stylesheet" href="src/css/tokens.css">
+  <link rel="stylesheet" href="src/css/layout.css">
+  <link rel="stylesheet" href="src/css/monitor.css">
+  <link rel="stylesheet" href="src/css/inspector.css">
+  <link rel="stylesheet" href="src/css/timeline.css">
+  <link rel="stylesheet" href="src/css/modals.css">
+  <link rel="stylesheet" href="src/css/mobile.css">
+
+  <!-- Modular Scripts (deferred in deterministic dependency order; works on both file:// and HTTP) -->
+  <script defer src="src/js/core/namespace.js"></script>
+  <script defer src="src/js/core/config.js"></script>
+  <script defer src="src/js/core/state.js"></script>
+  <script defer src="src/js/core/history.js"></script>
+
+  <script defer src="src/js/engine/clips.js"></script>
+  <script defer src="src/js/engine/demoScenes.js"></script>
+  <script defer src="src/js/engine/glyphCache.js"></script>
+  <script defer src="src/js/engine/animations.js"></script>
+  <script defer src="src/js/engine/asciiRenderer.js"></script>
+
+  <script defer src="src/js/timeline/timelineDrag.js"></script>
+  <script defer src="src/js/timeline/timelineView.js"></script>
+  <script defer src="src/js/timeline/clipController.js"></script>
+  <script defer src="src/js/timeline/animController.js"></script>
+
+  <script defer src="src/js/ui/monitorController.js"></script>
+  <script defer src="src/js/cloud/cloudVault.js"></script>
+  <script defer src="src/js/ui/mediaController.js"></script>
+  <script defer src="src/js/ui/inspectorController.js"></script>
+  <script defer src="src/js/ui/mobileController.js"></script>
+  <script defer src="src/js/ui/shortcutsController.js"></script>
+
+  <script defer src="src/js/export/snapshot.js"></script>
+  <script defer src="src/js/export/videoExporter.js"></script>
+
+  <script defer src="src/js/app.js"></script>
+</head>
+<body>
+<div class="app-shell" id="appShell">
+
+  <!-- TOP STUDIO HEADER -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 19L12 4l7 15M7.8 14h8.4"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">ASCII Magic</span>
+          <span class="brand-tag">Video Editor</span>
+        </div>
+      </div>
+
+      <input type="file" id="fileInput" accept="video/*,image/*" hidden>
+      <button class="btn btn-sm" id="btnImport" title="Open a local video or image file">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        Import<span class="hide-xs"> Media</span>
+      </button>
+
+      <button class="btn btn-sm" id="btnWebcam" title="Use live webcam feed">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+        Webcam
+      </button>
+
+      <select class="select-box" id="demoSelect" style="width:164px;height:25px;font-size:12px;" title="Built-in sample scene">
+        <option value="orbs">Demo: Orbital Neon</option>
+        <option value="plasma">Demo: Cyber Plasma</option>
+        <option value="cube">Demo: 3D Wire Cube</option>
+      </select>
+
+      <button class="btn btn-ghost btn-sm" id="btnReset" title="Reset all ASCII and color effects">Reset<span class="hide-xs"> FX</span></button>
+      <div class="divider-v"></div>
+      <button class="btn btn-sm btn-icon" id="btnUndo" title="Undo (Ctrl+Z)" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+      </button>
+      <button class="btn btn-sm btn-icon" id="btnRedo" title="Redo (Ctrl+Y)" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>
+      </button>
+    </div>
+
+    <div class="topbar-right">
+      <button class="btn btn-ghost btn-sm active" id="toggleBin" title="Toggle Media & Presets panel">Bin</button>
+      <button class="btn btn-ghost btn-sm active" id="toggleInspector" title="Toggle Inspector panel">Inspector</button>
+      <button class="btn btn-ghost btn-sm active" id="toggleTimeline" title="Toggle Timeline dock">Timeline</button>
+      <div class="divider-v"></div>
+      <button class="btn btn-ghost btn-sm btn-icon" id="btnShortcuts" title="Keyboard shortcuts">?</button>
+      <button class="btn btn-sm" id="btnCopyText" title="Copy current frame as plain ASCII text">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        Copy TXT
+      </button>
+      <button class="btn btn-sm" id="btnCloudVault" title="Open Cloud Video Vault (Watch, Save & Download)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z"/></svg>
+        <span class="btn-label">Cloud</span>
+      </button>
+      <button class="btn btn-sm btn-cyan" id="btnSnapshot" title="Save current frame as PNG (S)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="12" cy="12" r="3.5"/></svg>
+        <span class="btn-label">Snapshot</span>
+      </button>
+      <button class="btn btn-sm btn-primary" id="btnExportModal" title="Render and download ASCII video">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+        Export<span class="hide-xs"> Video</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- MIDDLE NLE WORKSPACE -->
+  <div class="workspace" id="workspace">
+
+    <!-- LEFT PANEL: MEDIA BIN & PRESETS -->
+    <aside class="side-panel panel-bin" id="panelBin">
+      <div class="panel-header">
+        <span class="panel-title">Media & Presets</span>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span class="pill local" id="cloudHeaderPill">100% Local</span>
+          <button class="btn btn-sm btn-cyan mobile-only-btn" id="btnCloseMobileBin" title="Back to Timeline">Done</button>
+        </div>
+      </div>
+      <div class="panel-scroll">
+        <div class="mobile-quick-actions">
+          <button class="btn btn-sm btn-cyan" id="btnMobCloud">Cloud Vault</button>
+          <button class="btn btn-sm" id="btnMobWebcam">Webcam</button>
+          <button class="btn btn-sm" id="btnMobCopyTxt">Copy TXT</button>
+          <button class="btn btn-sm" id="btnMobShortcuts">Shortcuts</button>
+          <select class="select-box" id="mobDemoSelect" style="grid-column:span 2;height:28px;font-size:12px;">
+            <option value="orbs">Demo: Orbital Neon</option>
+            <option value="plasma">Demo: Cyber Plasma</option>
+            <option value="cube">Demo: 3D Wire Cube</option>
+          </select>
+        </div>
+        <div>
+          <div class="section-label">Active Source</div>
+          <div class="media-card">
+            <div class="media-row">
+              <div class="media-thumb-icon">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              </div>
+              <div class="media-info">
+                <div class="media-name" id="mediaTitle">Orbital Neon (Demo)</div>
+                <div class="media-meta" id="mediaMeta">960×540 • 12.0s</div>
+              </div>
+            </div>
+            <div class="field-row">
+              <span class="pill" id="mediaBadge">Sample Clip</span>
+              <span style="font-size:11px;color:var(--fg-dim);">Drag & drop video anywhere</span>
+            </div>
+            <div class="media-progress" id="mediaProgressWrap" hidden>
+              <div class="field-row">
+                <span class="media-progress-label" id="mediaProgressText">Importing...</span>
+                <span class="field-val" id="mediaProgressPct">0%</span>
+              </div>
+              <div class="progress-track progress-track-sm"><div class="progress-fill" id="mediaProgressFill"></div></div>
+            </div>
+            <div class="field-row" style="padding-top:4px;border-top:1px solid var(--border);">
+              <label class="switch-row" style="gap:6px;flex:1;">
+                <span class="field-label" style="font-size:11px;">Auto-save uploads to Cloud</span>
+                <input type="checkbox" id="autoCloudUploadCheck" checked>
+              </label>
+              <button class="btn btn-sm" id="btnBinOpenCloud" title="Open saved Cloud Videos">Vault</button>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="section-label">Studio Presets</div>
+          <div class="preset-grid" id="presetList">
+            <button class="preset-btn active" data-preset="neon">
+              <div class="preset-swatch" style="background:#05060a;color:#3ee6c1;">@#*+=:.</div>
+              <span class="preset-label">Neon Pop</span>
+              <span class="preset-sub">Full RGB • Crisp</span>
+            </button>
+            <button class="preset-btn" data-preset="terminal">
+              <div class="preset-swatch" style="background:#021006;color:#22ff66;">01@#%*+</div>
+              <span class="preset-label">Matrix CRT</span>
+              <span class="preset-sub">Phosphor + Glow</span>
+            </button>
+            <button class="preset-btn" data-preset="blocks">
+              <div class="preset-swatch" style="background:#0c0a1a;color:#ff4d94;">█▓▒░ ▓█</div>
+              <span class="preset-label">Pixel Blocks</span>
+              <span class="preset-sub">Unicode Shading</span>
+            </button>
+            <button class="preset-btn" data-preset="amber">
+              <div class="preset-swatch" style="background:#120b02;color:#ffb000;">$B8&amp;WM#</div>
+              <span class="preset-label">Amber Retro</span>
+              <span class="preset-sub">Scanlines + Warm</span>
+            </button>
+            <button class="preset-btn" data-preset="paper">
+              <div class="preset-swatch" style="background:#f3efe6;color:#18181b;">@%#*+=-</div>
+              <span class="preset-label">Newsprint</span>
+              <span class="preset-sub">Inverted Light BG</span>
+            </button>
+            <button class="preset-btn" data-preset="cyber">
+              <div class="preset-swatch" style="background:#070514;color:#22d3ee;">DUOTONE</div>
+              <span class="preset-label">Cyberpunk</span>
+              <span class="preset-sub">Magenta / Cyan</span>
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <div class="section-label">Render Engine</div>
+          <div class="control-group">
+            <div class="field">
+              <span class="field-label">Working Resolution</span>
+              <select class="select-box" id="qualitySelect">
+                <option value="640">480p Fast (640px)</option>
+                <option value="960" selected>720p Balanced (960px)</option>
+                <option value="1280">HD Studio (1280px)</option>
+                <option value="0">Native Source Size</option>
+              </select>
+            </div>
+            <div class="field">
+              <div class="field-row">
+                <span class="field-label">Preview FPS Cap</span>
+                <span class="field-val" id="valTargetFps">25 fps</span>
+              </div>
+              <input type="range" id="targetFps" min="10" max="60" step="1" value="25">
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- CENTER STAGE: PROGRAM MONITOR -->
+    <main class="monitor-pane">
+      <div class="monitor-header">
+        <div class="monitor-stats">
+          <span class="panel-title" style="margin-right:4px;">Program</span>
+          <span class="pill" id="hudRatio">Original</span>
+          <span class="pill" id="hudRes">640×360</span>
+          <span class="pill" id="hudGrid">107×36</span>
+          <span class="pill" id="hudFps">25 fps</span>
+        </div>
+
+        <div class="segmented" role="group" aria-label="Preview view mode">
+          <button id="btnViewAscii" class="active">ASCII</button>
+          <button id="btnViewSplit" title="Compare Original vs ASCII (C)">Split</button>
+          <button id="btnViewOrig">Original</button>
+        </div>
+
+        <div style="display:flex;align-items:center;gap:6px;">
+          <button class="btn btn-sm btn-cyan" id="btnMonitorReAscii" title="Regenerate crisp upright ASCII from edited video framing, rotation & ratio">⟳ Re-ASCII</button>
+          <select class="select-box" id="zoomSelect" style="width:82px;height:24px;font-size:11.5px;">
+            <option value="fit" selected>Fit</option>
+            <option value="0.5">50%</option>
+            <option value="1">100%</option>
+            <option value="1.5">150%</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="stage-viewport" id="stageViewport">
+        <div class="stage-frame" id="stageFrame">
+          <canvas id="out" width="640" height="360"></canvas>
+          <canvas id="compareCanvas" width="640" height="360" hidden></canvas>
+          <div class="split-overlay" id="splitOverlay" hidden>
+            <span class="split-tag left">ORIGINAL</span>
+            <span class="split-tag right">ASCII MAGIC</span>
+            <div class="split-divider" id="splitDivider">
+              <div class="split-handle">↔</div>
+            </div>
+          </div>
+          <div class="region-overlay" id="regionOverlay" hidden>
+            <div class="region-box" id="regionBox">
+              <span class="region-tag" id="regionTag">ANIM ZONE</span>
+              <div class="region-resize" id="regionResize" title="Resize animation area"></div>
+            </div>
+          </div>
+          <div class="stage-badge" id="liveBadge" hidden><span class="dot"></span><span id="liveBadgeText">REC</span></div>
+        </div>
+
+        <div class="drop-overlay" id="dropOverlay" hidden>
+          <div>
+            <div style="font-size:18px;font-weight:700;color:#fff;margin-bottom:4px;">Drop Video or Image</div>
+            <div style="color:var(--fg-muted);">Opens instantly in ASCII Magic — stays 100% on your device</div>
+          </div>
+        </div>
+
+        <div class="upload-progress-card" id="uploadProgressCard" hidden role="status" aria-live="polite">
+          <div class="upload-head">
+            <div class="upload-title-wrap">
+              <span class="upload-dot"></span>
+              <span class="upload-name" id="uploadFileName">Loading video...</span>
+            </div>
+            <span class="pill" id="uploadFileSize">0 MB</span>
+          </div>
+          <div class="progress-track"><div class="progress-fill" id="uploadBarFill"></div></div>
+          <div class="upload-foot">
+            <span id="uploadStatusText">Reading file...</span>
+            <span class="field-val" id="uploadPct">0%</span>
+          </div>
+        </div>
+
+        <div class="toast" id="toastMsg" role="status"></div>
+      </div>
+
+      <!-- TRANSPORT BAR -->
+      <div class="transport-bar">
+        <div class="transport-left">
+          <div class="timecode" id="tcDisplay"><span id="tcCur">00:00.00</span> <span class="dur" id="tcDur">/ 00:12.00</span></div>
+        </div>
+
+        <div class="transport-center">
+          <button class="btn btn-sm btn-icon" id="btnSetIn" title="Set Trim In at playhead (I)">[</button>
+          <button class="btn btn-sm btn-icon" id="btnStepBack" title="Previous frame (Left Arrow)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg>
+          </button>
+          <button class="btn btn-primary btn-sm" id="btnPlay" style="min-width:78px;" title="Play / Pause (Space)">Pause</button>
+          <button class="btn btn-sm btn-icon" id="btnStepFwd" title="Next frame (Right Arrow)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+          </button>
+          <button class="btn btn-sm btn-icon" id="btnSetOut" title="Set Trim Out at playhead (O)">]</button>
+          <button class="btn btn-ghost btn-sm active" id="btnLoop" title="Loop playback">Loop</button>
+        </div>
+
+        <div class="transport-right">
+          <select class="select-box" id="speedSelect" style="width:66px;height:25px;font-size:11.5px;" title="Playback speed">
+            <option value="0.25">0.25×</option>
+            <option value="0.5">0.5×</option>
+            <option value="1" selected>1.0×</option>
+            <option value="1.5">1.5×</option>
+            <option value="2">2.0×</option>
+          </select>
+          <button class="btn btn-sm" id="btnMute" title="Mute / Unmute video audio">Muted</button>
+          <span class="status-mini" id="statusText">Ready</span>
+        </div>
+      </div>
+    </main>
+
+    <!-- RIGHT PANEL: INSPECTOR -->
+    <aside class="side-panel panel-inspector" id="panelInspector">
+      <div class="panel-header">
+        <span class="panel-title" id="inspectorPanelTitle">Inspector</span>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span class="pill" id="activePresetPill">Neon Pop</span>
+          <button class="btn btn-sm btn-cyan mobile-only-btn" id="btnCloseMobileInspector" title="Back to Timeline">Done</button>
+        </div>
+      </div>
+
+      <div class="inspector-tabs">
+        <button class="tab-btn active" data-tab="edit">Edit</button>
+        <button class="tab-btn" data-tab="ascii">ASCII</button>
+        <button class="tab-btn" data-tab="color">Color</button>
+        <button class="tab-btn" data-tab="animate">Anim</button>
+        <button class="tab-btn" data-tab="fx">FX</button>
+      </div>
+
+      <div class="panel-scroll">
+        <!-- TAB 0: VIDEO EDIT & KEYFRAMES (CAPCUT-STYLE) -->
+        <div class="tab-pane active" data-tab="edit">
+          <div class="control-group" style="padding:8px 10px;gap:7px;">
+            <div class="field-row">
+              <span class="field-label" style="color:var(--fg);font-weight:600;">Clip Edit & Cuts</span>
+              <span class="pill" id="editClipBadge">Cut #1 • 12.0s</span>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">
+              <button class="btn btn-sm btn-cyan" id="btnSplitClip" title="Split clip at playhead (B)">✂ Split</button>
+              <button class="btn btn-sm" id="btnDupClip" title="Duplicate active cut">Dup Cut</button>
+              <button class="btn btn-sm" id="btnDelClip" title="Delete selected cut" style="color:var(--danger);">Del Cut</button>
+            </div>
+            <div class="field" style="gap:3px;">
+              <div class="field-row">
+                <span class="field-label">Clip Speed</span>
+                <span class="field-val" id="valClipSpeed">1.00×</span>
+              </div>
+              <input type="range" id="clipSpeed" min="0.25" max="3.00" step="0.05" value="1.00">
+              <div style="display:flex;gap:4px;">
+                <button class="btn btn-sm btn-ghost speed-chip" data-speed="0.5" style="flex:1;height:20px;font-size:10.5px;">0.5×</button>
+                <button class="btn btn-sm btn-ghost speed-chip" data-speed="1" style="flex:1;height:20px;font-size:10.5px;">1×</button>
+                <button class="btn btn-sm btn-ghost speed-chip" data-speed="1.5" style="flex:1;height:20px;font-size:10.5px;">1.5×</button>
+                <button class="btn btn-sm btn-ghost speed-chip" data-speed="2" style="flex:1;height:20px;font-size:10.5px;">2×</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="control-group" style="padding:8px 10px;gap:6px;">
+            <div class="field-row">
+              <span class="field-label" style="color:var(--fg);font-weight:600;">Canvas Ratio (CapCut)</span>
+              <span class="pill" id="aspectRatioPill">Original</span>
+            </div>
+            <div class="ratio-grid" id="aspectRatioGroup" role="radiogroup" aria-label="Canvas aspect ratio">
+              <label class="radio-chip active">
+                <input type="radio" name="aspectRatio" value="orig" checked>
+                <span>Original</span>
+              </label>
+              <label class="radio-chip">
+                <input type="radio" name="aspectRatio" value="16:9">
+                <span>16:9</span>
+              </label>
+              <label class="radio-chip">
+                <input type="radio" name="aspectRatio" value="9:16">
+                <span>9:16</span>
+              </label>
+              <label class="radio-chip">
+                <input type="radio" name="aspectRatio" value="1:1">
+                <span>1:1</span>
+              </label>
+              <label class="radio-chip">
+                <input type="radio" name="aspectRatio" value="4:3">
+                <span>4:3</span>
+              </label>
+              <label class="radio-chip">
+                <input type="radio" name="aspectRatio" value="3:4">
+                <span>3:4</span>
+              </label>
+              <label class="radio-chip">
+                <input type="radio" name="aspectRatio" value="4:5">
+                <span>4:5</span>
+              </label>
+              <label class="radio-chip">
+                <input type="radio" name="aspectRatio" value="21:9">
+                <span>21:9</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="control-group" style="padding:8px 10px;gap:7px;">
+            <div class="field-row">
+              <span class="field-label" style="color:var(--fg);font-weight:600;">Transform (Video / ASCII)</span>
+              <div style="display:flex;align-items:center;gap:4px;">
+                <button class="btn btn-sm btn-cyan" id="btnReAscii" title="Apply current video Zoom/Rotation framing into fresh crisp ASCII">⟳ Re-ASCII</button>
+                <button class="btn btn-sm btn-ghost" id="btnResetTransform">Reset</button>
+              </div>
+            </div>
+
+            <div class="field" style="gap:4px;">
+              <div class="field-row">
+                <span class="field-label">Radio Target</span>
+                <span style="font:500 10px/1 var(--mono);color:var(--fg-dim);" id="tfLayerSummary">Video 100% 0° • ASCII 100% 0°</span>
+              </div>
+              <div class="radio-group" id="transformTargetGroup" role="radiogroup" aria-label="Transform target">
+                <label class="radio-chip active">
+                  <input type="radio" name="transformTarget" value="both" checked>
+                  <span>Video+ASCII</span>
+                </label>
+                <label class="radio-chip">
+                  <input type="radio" name="transformTarget" value="orig">
+                  <span>Video Only</span>
+                </label>
+                <label class="radio-chip">
+                  <input type="radio" name="transformTarget" value="ascii">
+                  <span>ASCII Only</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="field" style="gap:3px;">
+              <div class="field-row">
+                <span class="field-label">Scale (Zoom In / Out)</span>
+                <span class="field-val" id="valEditScale">100%</span>
+              </div>
+              <input type="range" id="editScale" min="20" max="300" step="1" value="100">
+              <div style="display:flex;gap:4px;">
+                <button class="btn btn-sm btn-ghost" id="btnZoomOut" title="Zoom Out (-20%)" style="flex:1;height:20px;font-size:10.5px;">− Zoom Out</button>
+                <button class="btn btn-sm btn-ghost" id="btnZoom100" title="Reset Zoom (100%)" style="height:20px;padding:0 8px;font-size:10.5px;">100%</button>
+                <button class="btn btn-sm btn-ghost" id="btnZoomIn" title="Zoom In (+20%)" style="flex:1;height:20px;font-size:10.5px;">+ Zoom In</button>
+              </div>
+            </div>
+
+            <div class="field" style="gap:3px;">
+              <div class="field-row">
+                <span class="field-label">Rotation</span>
+                <span class="field-val" id="valEditRotate">0°</span>
+              </div>
+              <input type="range" id="editRotate" min="-180" max="180" step="1" value="0">
+              <div style="display:flex;gap:4px;">
+                <button class="btn btn-sm btn-ghost" id="btnRotLeft" title="Rotate -90°" style="flex:1;height:20px;font-size:10.5px;">↺ -90°</button>
+                <button class="btn btn-sm btn-ghost" id="btnRotZero" title="Reset Rotation (0°)" style="height:20px;padding:0 8px;font-size:10.5px;">0°</button>
+                <button class="btn btn-sm btn-ghost" id="btnRot180" title="Rotate 180°" style="height:20px;padding:0 8px;font-size:10.5px;">180°</button>
+                <button class="btn btn-sm btn-ghost" id="btnRotRight" title="Rotate +90°" style="flex:1;height:20px;font-size:10.5px;">↻ +90°</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <div class="field-row">
+                <span class="field-label">Position X</span>
+                <span class="field-val" id="valEditPosX">0%</span>
+              </div>
+              <input type="range" id="editPosX" min="-100" max="100" step="1" value="0">
+            </div>
+
+            <div class="field">
+              <div class="field-row">
+                <span class="field-label">Position Y</span>
+                <span class="field-val" id="valEditPosY">0%</span>
+              </div>
+              <input type="range" id="editPosY" min="-100" max="100" step="1" value="0">
+            </div>
+
+            <div class="field">
+              <div class="field-row">
+                <span class="field-label">Opacity</span>
+                <span class="field-val" id="valEditOpacity">100%</span>
+              </div>
+              <input type="range" id="editOpacity" min="0" max="100" step="1" value="100">
+            </div>
+          </div>
+
+          <div class="control-group" style="padding:8px 10px;gap:7px;">
+            <div class="field-row">
+              <span class="field-label" style="color:var(--fg);font-weight:600;">Keyframes ◆</span>
+              <span class="pill" id="kfCountBadge">0 KFs</span>
+            </div>
+            <div style="display:grid;grid-template-columns:32px 1fr 32px 38px;gap:5px;">
+              <button class="btn btn-sm" id="btnPrevKf" title="Previous keyframe">◄</button>
+              <button class="btn btn-sm" id="btnToggleKf" title="Add or remove keyframe at playhead (K)">◆ Add / Del</button>
+              <button class="btn btn-sm" id="btnNextKf" title="Next keyframe">►</button>
+              <button class="btn btn-sm btn-ghost" id="btnClearKfs" title="Clear all keyframes on cut" style="color:var(--danger);padding:0;">Clr</button>
+            </div>
+            <div class="field-row" style="gap:8px;">
+              <div class="field" style="flex:1;">
+                <span class="field-label">Curve Easing</span>
+                <select class="select-box" id="kfEasing">
+                  <option value="easeInOut" selected>Smooth Ease</option>
+                  <option value="linear">Linear</option>
+                  <option value="easeOut">Ease Out</option>
+                  <option value="easeIn">Ease In</option>
+                  <option value="hold">Step / Hold</option>
+                </select>
+              </div>
+              <label class="switch-row" style="align-self:end;height:30px;gap:5px;">
+                <span class="field-label">Auto ◆</span>
+                <input type="checkbox" id="autoKfCheck" checked>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 1: ASCII -->
+        <div class="tab-pane" data-tab="ascii">
+          <div class="control-group">
+            <div class="field">
+              <span class="field-label">Character Ramp</span>
+              <select class="select-box" id="rampSelect">
+                <option value="standard" selected>Standard ( .:-=+*#%@)</option>
+                <option value="detailed">Ultra Detailed (70 chars)</option>
+                <option value="blocks">Unicode Blocks ( ░▒▓█)</option>
+                <option value="minimal">Minimal ( .:+*#)</option>
+                <option value="binary">Binary Matrix ( 01)</option>
+                <option value="katakana">Cyber Glyphs ( ｱｲｳｴｵ01#)</option>
+                <option value="custom">Custom Name / Text</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <span class="field-label">Your Name or Custom Text</span>
+              <div class="input-with-clear">
+                <input type="text" class="input-text" id="customText" maxlength="80" placeholder="Type words to paint video...">
+                <button class="input-clear" id="btnClearText" title="Clear custom text">×</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <div class="field">
+              <div class="field-row">
+                <span class="field-label">Letter Size</span>
+                <span class="field-val" id="valCharSize">9 px</span>
+              </div>
+              <input type="range" id="charSize" min="4" max="28" step="1" value="9">
+            </div>
+
+            <div class="field">
+              <div class="field-row">
+                <span class="field-label">Char Width Ratio</span>
+                <span class="field-val" id="valCharAspect">0.62</span>
+              </div>
+              <input type="range" id="charAspect" min="0.45" max="0.95" step="0.01" value="0.62">
+            </div>
+
+            <div class="field">
+              <div class="field-row">
+                <span class="field-label">Line Spacing</span>
+                <span class="field-val" id="valLineHeight">1.00</span>
+              </div>
+              <input type="range" id="lineHeight" min="0.70" max="1.40" step="0.02" value="1.00">
+            </div>
+
+            <div class="field">
+              <div class="field-row">
+                <span class="field-label">Black Cutoff</span>
+                <span class="field-val" id="valThreshold">6%</span>
+              </div>
+              <input type="range" id="threshold" min="0" max="35" step="1" value="6">
+            </div>
+          </div>
+
+          <div class="control-group">
+            <div class="field">
+              <span class="field-label">Font Face</span>
+              <select class="select-box" id="fontFamily">
+                <option value="ui-monospace, monospace" selected>System Monospace</option>
+                <option value="Consolas, 'Courier New', monospace">Consolas / Courier</option>
+                <option value="'Lucida Console', Monaco, monospace">Retro Terminal</option>
+                <option value="system-ui, sans-serif">Bold Geometric Sans</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <span class="field-label">Font Weight</span>
+              <select class="select-box" id="fontWeight">
+                <option value="700" selected>Bold (700)</option>
+                <option value="500">Medium (500)</option>
+                <option value="900">Heavy (900)</option>
+              </select>
+            </div>
+
+            <label class="switch-row">
+              <span class="field-label">Invert Brightness</span>
+              <input type="checkbox" id="invertCheck">
+            </label>
+          </div>
+        </div>
+
+        <!-- TAB 2: COLOR -->
+        <div class="tab-pane" data-tab="color">
+          <div class="control-group">
+            <div class="field">
+              <span class="field-label">Color Palette</span>
+              <select class="select-box" id="colorMode">
+                <option value="rgb" selected>Full RGB Color</option>
+                <option value="mono">Monochrome White</option>
+                <option value="green">Phosphor Green</option>
+                <option value="amber">Retro Amber</option>
+                <option value="cyan">Ice Cyan</option>
+                <option value="duotone">Duotone Gradient</option>
+                <option value="custom">Custom Ink Color</option>
+              </select>
+            </div>
+
+            <div class="field-row" id="duotoneRow" hidden>
+              <span class="field-label">Shadow / Highlight</span>
+              <div style="display:flex;gap:6px;">
+                <input type="color" id="shadowColor" value="#8b5cf6" title="Shadow color">
+                <input type="color" id="highlightColor" value="#22d3ee" title="Highlight color">
+              </div>
+            </div>
+
+            <div class="field-row" id="customInkRow" hidden>
+              <span class="field-label">Ink Color</span>
+              <input type="color" id="customInkColor" value="#18181b">
+            </div>
+
+            <div class="field-row">
+              <span class="field-label">Canvas Background</span>
+              <div class="swatch-row">
+                <span class="swatch-dot" data-bg="#000000" style="background:#000000" title="Pure Black"></span>
+                <span class="swatch-dot" data-bg="#0a0e1a" style="background:#0a0e1a" title="Deep Navy"></span>
+                <span class="swatch-dot" data-bg="#f3efe6" style="background:#f3efe6" title="Newsprint"></span>
+                <input type="color" id="bgColor" value="#000000" title="Custom background color">
+              </div>
+            </div>
+
+            <div class="field">
+              <div class="field-row">
+                <span class="field-label">Luma Boost</span>
+                <span class="field-val" id="valColorStrength">110%</span>
+              </div>
+              <input type="range" id="colorStrength" min="30" max="180" step="5" value="110">
+            </div>
+          </div>
+
+          <div class="control-group">
+            <div class="field">
+              <div class="field-row">
+                <span class="field-label">Brightness</span>
+                <span class="field-val" id="valBrightness">0</span>
+              </div>
+              <input type="range" id="brightness" min="-50" max="50" step="1" value="0">
+            </div>
+
+            <div class="field">
+              <div class="field-row">
+                <span class="field-label">Contrast</span>
+                <span class="field-val" id="valContrast">10</span>
+              </div>
+              <input type="range" id="contrast" min="-50" max="100" step="1" value="10">
+            </div>
+
+            <div class="field">
+              <div class="field-row">
+                <span class="field-label">Highlights</span>
+                <span class="field-val" id="valHighlights">0</span>
+              </div>
+              <input type="range" id="highlights" min="-100" max="100" step="1" value="0">
+            </div>
+
+            <div class="field">
+              <div class="field-row">
+                <span class="field-label">Saturation</span>
+                <span class="field-val" id="valSaturation">110%</span>
+              </div>
+              <input type="range" id="saturation" min="0" max="200" step="5" value="110">
+            </div>
+
+            <div class="field">
+              <div class="field-row">
+                <span class="field-label">Gamma</span>
+                <span class="field-val" id="valGamma">1.00</span>
+              </div>
+              <input type="range" id="gamma" min="0.40" max="2.20" step="0.05" value="1.00">
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: ANIMATE (CAPCUT-STYLE ANIMATIONS) -->
+        <div class="tab-pane" data-tab="animate">
+          <div class="control-group">
+            <div class="field-row">
+              <span class="field-label" style="color:var(--fg);font-weight:600;">Timeline Animations</span>
+              <div style="display:flex;gap:4px;">
+                <button class="btn btn-sm btn-cyan" id="btnAddAnim">+ Add</button>
+                <button class="btn btn-sm btn-ghost" id="btnDupAnim" title="Duplicate selected animation">Dup</button>
+                <button class="btn btn-sm btn-ghost" id="btnDelAnim" title="Remove selected animation" style="color:var(--danger);">Del</button>
+              </div>
+            </div>
+            <div class="seg-strip" id="animSegList"></div>
+          </div>
+
+          <div class="control-group">
+            <div class="field-row">
+              <span class="field-label" style="color:var(--fg);font-weight:600;">Motion Presets</span>
+              <span class="pill" id="animActiveTag">None</span>
+            </div>
+            <div class="anim-grid" id="animCardGrid">
+              <button class="anim-card" data-anim="fall">
+                <div class="anim-ico">↓</div>
+                <div class="anim-meta"><div class="anim-title">Fall & Settle</div><div class="anim-kind">Drop & place</div></div>
+              </button>
+              <button class="anim-card" data-anim="rise">
+                <div class="anim-ico">↑</div>
+                <div class="anim-meta"><div class="anim-title">Rise Up</div><div class="anim-kind">Float & lock</div></div>
+              </button>
+              <button class="anim-card" data-anim="typewriter">
+                <div class="anim-ico">_</div>
+                <div class="anim-meta"><div class="anim-title">Typewriter</div><div class="anim-kind">Cursor reveal</div></div>
+              </button>
+              <button class="anim-card" data-anim="matrix">
+                <div class="anim-ico">ｱ</div>
+                <div class="anim-meta"><div class="anim-title">Matrix Drop</div><div class="anim-kind">Code cascade</div></div>
+              </button>
+              <button class="anim-card" data-anim="bounce">
+                <div class="anim-ico">◉</div>
+                <div class="anim-meta"><div class="anim-title">Pop & Bounce</div><div class="anim-kind">Elastic scale</div></div>
+              </button>
+              <button class="anim-card" data-anim="scatter">
+                <div class="anim-ico">✦</div>
+                <div class="anim-meta"><div class="anim-title">Scatter In</div><div class="anim-kind">Radial converge</div></div>
+              </button>
+              <button class="anim-card" data-anim="slide">
+                <div class="anim-ico">→</div>
+                <div class="anim-meta"><div class="anim-title">Slide Sweep</div><div class="anim-kind">Row wipe</div></div>
+              </button>
+              <button class="anim-card" data-anim="glitch">
+                <div class="anim-ico">#</div>
+                <div class="anim-meta"><div class="anim-title">Glitch Decode</div><div class="anim-kind">RGB scramble</div></div>
+              </button>
+              <button class="anim-card" data-anim="wave">
+                <div class="anim-ico">≈</div>
+                <div class="anim-meta"><div class="anim-title">Wave Ripple</div><div class="anim-kind">Kinetic sine</div></div>
+              </button>
+              <button class="anim-card" data-anim="pulse">
+                <div class="anim-ico">☼</div>
+                <div class="anim-meta"><div class="anim-title">Pulse Glow</div><div class="anim-kind">Harmonic beat</div></div>
+              </button>
+            </div>
+
+            <div class="anim-grid" id="moreAnimGrid" hidden>
+              <button class="anim-card" data-anim="spiral">
+                <div class="anim-ico">◎</div>
+                <div class="anim-meta"><div class="anim-title">Spiral Vortex</div><div class="anim-kind">Orbit inward</div></div>
+              </button>
+              <button class="anim-card" data-anim="curtain">
+                <div class="anim-ico">⇿</div>
+                <div class="anim-meta"><div class="anim-title">Split Curtain</div><div class="anim-kind">Center reveal</div></div>
+              </button>
+              <button class="anim-card" data-anim="zoom">
+                <div class="anim-ico">⊕</div>
+                <div class="anim-meta"><div class="anim-title">Zoom Fly-In</div><div class="anim-kind">Depth rush</div></div>
+              </button>
+              <button class="anim-card" data-anim="shutter">
+                <div class="anim-ico">≡</div>
+                <div class="anim-meta"><div class="anim-title">Blinds Shutter</div><div class="anim-kind">Split row snap</div></div>
+              </button>
+              <button class="anim-card" data-anim="shake">
+                <div class="anim-ico">⚡</div>
+                <div class="anim-meta"><div class="anim-title">Kinetic Shake</div><div class="anim-kind">Impact tremor</div></div>
+              </button>
+              <button class="anim-card" data-anim="swirl">
+                <div class="anim-ico">↻</div>
+                <div class="anim-meta"><div class="anim-title">Twist Swirl</div><div class="anim-kind">Rotational spin</div></div>
+              </button>
+              <button class="anim-card" data-anim="snow">
+                <div class="anim-ico">❄</div>
+                <div class="anim-meta"><div class="anim-title">Snow Drift</div><div class="anim-kind">Gentle float</div></div>
+              </button>
+              <button class="anim-card" data-anim="rgbSplit">
+                <div class="anim-ico">◈</div>
+                <div class="anim-meta"><div class="anim-title">Chromatic RGB</div><div class="anim-kind">Neon color shift</div></div>
+              </button>
+              <button class="anim-card" data-anim="fire">
+                <div class="anim-ico">▲</div>
+                <div class="anim-meta"><div class="anim-title">Ember Rise</div><div class="anim-kind">Warm spark lift</div></div>
+              </button>
+              <button class="anim-card" data-anim="morph">
+                <div class="anim-ico">▓</div>
+                <div class="anim-meta"><div class="anim-title">Pixel Morph</div><div class="anim-kind">Block decode</div></div>
+              </button>
+            </div>
+
+            <div class="anim-grid" id="moreAnimGrid2" hidden>
+              <button class="anim-card" data-anim="textZoom">
+                <div class="anim-ico">Aa</div>
+                <div class="anim-meta"><div class="anim-title">Text Zoom Out</div><div class="anim-kind">Show text → out</div></div>
+              </button>
+              <button class="anim-card" data-anim="textZoomIn">
+                <div class="anim-ico">🔍</div>
+                <div class="anim-meta"><div class="anim-title">Zoom Into Text</div><div class="anim-kind">Zoom in → text</div></div>
+              </button>
+              <button class="anim-card" data-anim="vortexOut">
+                <div class="anim-ico">✹</div>
+                <div class="anim-meta"><div class="anim-title">Vortex Burst</div><div class="anim-kind">Edge implode</div></div>
+              </button>
+              <button class="anim-card" data-anim="radar">
+                <div class="anim-ico">◔</div>
+                <div class="anim-meta"><div class="anim-title">Radar Sweep</div><div class="anim-kind">Clock beam</div></div>
+              </button>
+              <button class="anim-card" data-anim="iris">
+                <div class="anim-ico">◯</div>
+                <div class="anim-meta"><div class="anim-title">Iris Aperture</div><div class="anim-kind">Circle open</div></div>
+              </button>
+              <button class="anim-card" data-anim="checker">
+                <div class="anim-ico">▦</div>
+                <div class="anim-meta"><div class="anim-title">Checker Flip</div><div class="anim-kind">Grid wave</div></div>
+              </button>
+              <button class="anim-card" data-anim="scanDrop">
+                <div class="anim-ico">═</div>
+                <div class="anim-meta"><div class="anim-title">Scanline Build</div><div class="anim-kind">Laser print</div></div>
+              </button>
+              <button class="anim-card" data-anim="heartbeat">
+                <div class="anim-ico">♥</div>
+                <div class="anim-meta"><div class="anim-title">Double Beat</div><div class="anim-kind">Rhythmic thump</div></div>
+              </button>
+              <button class="anim-card" data-anim="rainBounce">
+                <div class="anim-ico">⋮</div>
+                <div class="anim-meta"><div class="anim-title">Bounce Rain</div><div class="anim-kind">Droplet fall</div></div>
+              </button>
+              <button class="anim-card" data-anim="neonFlicker">
+                <div class="anim-ico">✦</div>
+                <div class="anim-meta"><div class="anim-title">Neon Flicker</div><div class="anim-kind">Sign power-on</div></div>
+              </button>
+            </div>
+
+            <div style="display:flex;gap:6px;">
+              <button class="btn btn-sm" id="btnMoreAnims" style="flex:1;">+ More (10)</button>
+              <button class="btn btn-sm btn-ghost" id="btnLessAnims" hidden>Show Less</button>
+            </div>
+          </div>
+
+          <div class="control-group" id="animConfigBox">
+            <div class="field-row">
+              <span class="field-label" style="color:var(--fg);font-weight:600;">Timing & Style</span>
+              <button class="btn btn-sm btn-ghost" id="btnSnapAnimHere" title="Move animation start to current playhead">Place @ Playhead</button>
+            </div>
+
+            <div class="field-row" style="gap:8px;">
+              <div class="field" style="flex:1;">
+                <span class="field-label">Start (s)</span>
+                <input type="number" class="input-text" id="animStart" min="0" step="0.1" value="0.0">
+              </div>
+              <div class="field" style="flex:1;">
+                <span class="field-label">Duration (s)</span>
+                <input type="number" class="input-text" id="animDuration" min="0.2" step="0.1" value="3.0">
+              </div>
+            </div>
+
+            <div class="field-row" style="gap:8px;">
+              <div class="field" style="flex:1;">
+                <span class="field-label">Play Phase</span>
+                <select class="select-box" id="animMode">
+                  <option value="in">In (Enter)</option>
+                  <option value="out">Out (Exit)</option>
+                  <option value="inout">In + Out</option>
+                  <option value="loop">Loop / Combo</option>
+                </select>
+              </div>
+              <div class="field" style="flex:1;">
+                <span class="field-label">Easing</span>
+                <select class="select-box" id="animEasing">
+                  <option value="bounce">Bounce</option>
+                  <option value="easeOut">Smooth Out</option>
+                  <option value="elastic">Elastic Pop</option>
+                  <option value="easeInOut">Ease In-Out</option>
+                  <option value="linear">Linear</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field">
+              <span class="field-label">Order / Direction</span>
+              <select class="select-box" id="animOrder">
+                <option value="bottom-up">Bottom → Top (Stack)</option>
+                <option value="top-down">Top → Bottom</option>
+                <option value="left-right">Left → Right</option>
+                <option value="center-out">Center Out</option>
+                <option value="random">Random Scatter</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <div class="field-row">
+                <span class="field-label">Stagger Spread</span>
+                <span class="field-val" id="valAnimStagger">65%</span>
+              </div>
+              <input type="range" id="animStagger" min="0" max="90" step="5" value="65">
+            </div>
+
+            <div class="field">
+              <div class="field-row">
+                <span class="field-label">Motion Intensity</span>
+                <span class="field-val" id="valAnimIntensity">100%</span>
+              </div>
+              <input type="range" id="animIntensity" min="20" max="200" step="5" value="100">
+            </div>
+
+            <div class="field">
+              <div class="field-row">
+                <span class="field-label">Cycle Speed</span>
+                <span class="field-val" id="valAnimSpeed">1.0×</span>
+              </div>
+              <input type="range" id="animSpeed" min="0.3" max="3.0" step="0.1" value="1.0">
+            </div>
+
+            <label class="switch-row">
+              <span class="field-label">Hide before In / after Out</span>
+              <input type="checkbox" id="animHideOutside">
+            </label>
+          </div>
+
+          <div class="control-group" id="animRegionBox">
+            <div class="field-row">
+              <span class="field-label" style="color:var(--fg);font-weight:600;">Where on Video (Area)</span>
+              <button class="btn btn-sm" id="btnToggleRegionOverlay">Edit Zone</button>
+            </div>
+
+            <div class="field">
+              <span class="field-label">Target Region</span>
+              <select class="select-box" id="animRegionMode">
+                <option value="full">Full Frame</option>
+                <option value="center">Center Focus</option>
+                <option value="top">Top Half</option>
+                <option value="bottom">Bottom Half</option>
+                <option value="left">Left Half</option>
+                <option value="right">Right Half</option>
+                <option value="custom">Custom Area (Drag on Video)</option>
+              </select>
+            </div>
+
+            <div id="customRegionSliders" hidden style="display:flex;flex-direction:column;gap:8px;">
+              <div class="field-row" style="gap:8px;">
+                <div class="field" style="flex:1;"><span class="field-label">X %</span><input type="number" class="input-text" id="animRx" min="0" max="95" value="15"></div>
+                <div class="field" style="flex:1;"><span class="field-label">Y %</span><input type="number" class="input-text" id="animRy" min="0" max="95" value="15"></div>
+              </div>
+              <div class="field-row" style="gap:8px;">
+                <div class="field" style="flex:1;"><span class="field-label">Width %</span><input type="number" class="input-text" id="animRw" min="5" max="100" value="70"></div>
+                <div class="field" style="flex:1;"><span class="field-label">Height %</span><input type="number" class="input-text" id="animRh" min="5" max="100" value="70"></div>
+              </div>
+            </div>
+
+            <label class="switch-row">
+              <span class="field-label">Invert Area (Animate Outside)</span>
+              <input type="checkbox" id="animInvertRegion">
+            </label>
+          </div>
+        </div>
+
+        <!-- TAB 4: FX & OVERLAY -->
+        <div class="tab-pane" data-tab="fx">
+          <div class="control-group">
+            <div class="field">
+              <div class="field-row">
+                <span class="field-label">Edge Outline Boost</span>
+                <span class="field-val" id="valEdgeBoost">0%</span>
+              </div>
+              <input type="range" id="edgeBoost" min="0" max="100" step="5" value="0">
+            </div>
+
+            <div class="field">
+              <div class="field-row">
+                <span class="field-label">Phosphor Glow</span>
+                <span class="field-val" id="valGlowAmount">0%</span>
+              </div>
+              <input type="range" id="glowAmount" min="0" max="100" step="5" value="0">
+            </div>
+
+            <div class="field">
+              <div class="field-row">
+                <span class="field-label">CRT Scanlines</span>
+                <span class="field-val" id="valScanlines">0%</span>
+              </div>
+              <input type="range" id="scanlines" min="0" max="60" step="2" value="0">
+            </div>
+
+            <div class="field">
+              <div class="field-row">
+                <span class="field-label">Ghost Video Underlay</span>
+                <span class="field-val" id="valBgGhost">0%</span>
+              </div>
+              <input type="range" id="bgGhost" min="0" max="50" step="2" value="0">
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label class="switch-row">
+              <span class="field-label">Flip Horizontal (Mirror)</span>
+              <input type="checkbox" id="flipH">
+            </label>
+            <label class="switch-row">
+              <span class="field-label">Flip Vertical</span>
+              <input type="checkbox" id="flipV">
+            </label>
+          </div>
+
+          <div class="control-group">
+            <div class="field">
+              <span class="field-label">Watermark / Title Overlay</span>
+              <input type="text" class="input-text" id="watermarkText" maxlength="40" placeholder="e.g. Made with ASCII Magic">
+            </div>
+            <div class="field">
+              <span class="field-label">Watermark Position</span>
+              <select class="select-box" id="watermarkPos">
+                <option value="br" selected>Bottom Right</option>
+                <option value="bl">Bottom Left</option>
+                <option value="tl">Top Left</option>
+                <option value="tr">Top Right</option>
+              </select>
+            </div>
+            <div class="field">
+              <div class="field-row">
+                <span class="field-label">Overlay Opacity</span>
+                <span class="field-val" id="valWatermarkOpacity">75%</span>
+              </div>
+              <input type="range" id="watermarkOpacity" min="15" max="100" step="5" value="75">
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+  </div>
+
+  <!-- BOTTOM NLE TIMELINE DOCK -->
+  <section class="timeline-dock" id="timelineDock">
+    <div class="timeline-toolbar">
+      <div class="timeline-tools-left">
+        <span class="panel-title" style="color:var(--fg);">Timeline</span>
+        <button class="btn btn-sm" id="btnTimelineSplit" title="Split clip at playhead (B)">✂ Split</button>
+        <button class="btn btn-sm" id="btnTimelineKf" title="Add/Toggle Keyframe at playhead (K)">◆ Keyframe</button>
+        <button class="btn btn-sm" id="btnTimelineDelete" title="Delete selected cut, keyframe, or animation (Delete)" style="color:var(--danger);">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+          Delete
+        </button>
+        <span class="pill" id="trimSummary">Selection: 00:00.00 – 00:12.00 (12.00s)</span>
+      </div>
+
+      <div class="timeline-tools-right">
+        <label class="trim-chip" title="Trim start time in seconds">
+          In <input type="number" id="trimInInput" min="0" step="0.1" value="0.0">s
+        </label>
+        <label class="trim-chip" title="Trim end time in seconds">
+          Out <input type="number" id="trimOutInput" min="0.2" step="0.1" value="12.0">s
+        </label>
+        <button class="btn btn-sm btn-ghost" id="btnResetTrim">Reset Trim</button>
+        <label class="switch-row" style="gap:5px;font-size:11.5px;color:var(--fg-muted);">
+          <input type="checkbox" id="playTrimCheck" checked> Play Trim Range
+        </label>
+      </div>
+    </div>
+
+    <div class="timeline-body">
+      <div class="track-headers">
+        <div class="th-cell ruler-corner">Timecode</div>
+        <div class="th-cell"><span>Video Cuts</span><span class="th-badge v1">V1</span></div>
+        <div class="th-cell">
+          <span>Keyframes</span>
+          <div style="display:flex;align-items:center;gap:4px;">
+            <button class="btn btn-sm btn-ghost" id="btnKfTrackAdd" title="Add keyframe at playhead (K)" style="height:18px;padding:0 5px;font-size:10px;">◆</button>
+            <span class="th-badge kf">KF</span>
+          </div>
+        </div>
+        <div class="th-cell">
+          <span>Animate</span>
+          <div style="display:flex;align-items:center;gap:4px;">
+            <button class="btn btn-sm btn-ghost" id="btnTimelineAddAnim" title="Add animation at playhead" style="height:20px;padding:0 5px;font-size:11px;">+</button>
+            <span class="th-badge an">AN</span>
+          </div>
+        </div>
+        <div class="th-cell"><span>ASCII Grade</span><span class="th-badge fx">FX</span></div>
+        <div class="th-cell">
+          <span>Audio</span>
+          <div style="display:flex;align-items:center;gap:4px;">
+            <button class="btn btn-sm btn-ghost" id="btnA1Mute" style="height:20px;padding:0 5px;font-size:10px;">M</button>
+            <span class="th-badge a1">A1</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="timeline-tracks" id="timelineTracks">
+        <div class="time-ruler" id="timeRuler"></div>
+
+        <div class="track-lane" id="v1Track">
+          <div class="clip-block" id="clipBlock">
+            <canvas id="thumbStrip"></canvas>
+            <div class="v1-cuts" id="v1Cuts"></div>
+            <div class="clip-label-overlay" id="clipTrackLabel">Orbital Neon (Demo)</div>
+            <div class="trim-mask left" id="maskLeft"></div>
+            <div class="trim-mask right" id="maskRight"></div>
+            <div class="trim-handle left" id="trimHandleL" title="Drag to trim start"></div>
+            <div class="trim-handle right" id="trimHandleR" title="Drag to trim end"></div>
+          </div>
+        </div>
+
+        <div class="track-lane" id="kfTrack">
+          <div class="kf-lane-inner" id="kfLaneInner">
+            <div class="kf-empty-hint" id="kfEmptyHint">Click ◆ Keyframe (K) to animate Scale, Position, Rotation, Opacity or ASCII Size</div>
+          </div>
+        </div>
+
+        <div class="track-lane" id="anTrack">
+          <div class="an-lane-inner" id="anLaneInner">
+            <div class="an-empty-hint" id="anEmptyHint">Click + or open Animate tab to add CapCut-style character animations</div>
+          </div>
+        </div>
+
+        <div class="track-lane" id="fxTrack">
+          <div class="fx-block" id="fxBlock">
+            <span id="fxSummary">Standard • 9px • Full RGB</span>
+          </div>
+        </div>
+
+        <div class="track-lane" id="a1Track">
+          <div class="audio-block">
+            <canvas id="waveCanvas"></canvas>
+          </div>
+        </div>
+
+        <div class="playhead" id="playhead"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CAPCUT-STYLE MOBILE BOTTOM NAVIGATION -->
+  <nav class="mobile-nav" id="mobileNav" aria-label="Mobile editor toolbar">
+    <button class="mobile-nav-btn active" data-mob="timeline">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="4" rx="1"/><rect x="3" y="10" width="12" height="4" rx="1"/><rect x="7" y="16" width="14" height="4" rx="1"/></svg>
+      <span>Timeline</span>
+    </button>
+    <button class="mobile-nav-btn" data-mob="edit">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>
+      <span>Edit</span>
+    </button>
+    <button class="mobile-nav-btn" data-mob="ascii">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+      <span>ASCII</span>
+    </button>
+    <button class="mobile-nav-btn" data-mob="color">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="10.5" r="2.5"/><circle cx="8.5" cy="7.5" r="2.5"/><circle cx="6.5" cy="12.5" r="2.5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.5-.7 1.5-1.5 0-.4-.1-.7-.4-1-.3-.3-.4-.7-.4-1.1 0-.8.7-1.5 1.5-1.5H16c3.3 0 6-2.7 6-6 0-4.9-4.5-8.9-10-8.9z"/></svg>
+      <span>Color</span>
+    </button>
+    <button class="mobile-nav-btn" data-mob="animate">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.5L19 10l-5.1 1.5L12 17l-1.9-5.5L5 10l5.1-1.5L12 3z"/></svg>
+      <span>Anim</span>
+    </button>
+    <button class="mobile-nav-btn" data-mob="fx">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+      <span>FX</span>
+    </button>
+    <button class="mobile-nav-btn" data-mob="presets">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+      <span>Presets</span>
+    </button>
+  </nav>
+
+</div>
+
+<!-- EXPORT VIDEO MODAL -->
+<div class="modal-backdrop" id="exportModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="exportTitle">
+    <div class="modal-head">
+      <span id="exportTitle">Export ASCII Magic Video</span>
+      <button class="btn btn-ghost btn-sm btn-icon" id="btnCloseExport">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="field">
+        <span class="field-label">Container & Codec</span>
+        <select class="select-box" id="exportFormat"></select>
+      </div>
+      <div class="field-row" style="gap:10px;">
+        <div class="field" style="flex:1;">
+          <span class="field-label">Range</span>
+          <select class="select-box" id="exportRange">
+            <option value="trim" selected>Trimmed Selection (In → Out)</option>
+            <option value="full">Full Clip</option>
+          </select>
+        </div>
+        <div class="field" style="flex:1;">
+          <span class="field-label">Frame Rate</span>
+          <select class="select-box" id="exportFps">
+            <option value="24">24 fps (Cinema)</option>
+            <option value="30" selected>30 fps (Standard)</option>
+            <option value="60">60 fps (Smooth)</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <span class="field-label">Video Bitrate Quality</span>
+        <select class="select-box" id="exportBitrate">
+          <option value="8000000" selected>High Quality (8 Mbps)</option>
+          <option value="4500000">Balanced (4.5 Mbps)</option>
+          <option value="2000000">Compact (2 Mbps)</option>
+        </select>
+      </div>
+      <label class="switch-row">
+        <span class="field-label">Include source audio track (if present)</span>
+        <input type="checkbox" id="exportAudio" checked>
+      </label>
+
+      <div id="exportProgressWrap" hidden style="display:flex;flex-direction:column;gap:8px;margin-top:4px;">
+        <div class="progress-track"><div class="progress-fill" id="exportBarFill"></div></div>
+        <div style="font:12px/1.3 var(--mono);color:var(--fg-muted);" id="exportStatus">Preparing recorder...</div>
+      </div>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <a id="exportDownloadLink" class="btn btn-cyan" hidden download="ascii-magic-video.webm" style="text-decoration:none;flex:1;">Download Rendered Video</a>
+        <button id="btnSaveExportCloud" class="btn" hidden style="flex:1;">Save Export to Cloud</button>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" id="btnCancelExport">Close</button>
+      <button class="btn btn-primary" id="btnStartExport">Start Render</button>
+    </div>
+  </div>
+</div>
+
+<!-- CLOUD VIDEO VAULT MODAL -->
+<div class="modal-backdrop" id="cloudModal" hidden>
+  <div class="modal wide cloud-modal" role="dialog" aria-modal="true" aria-labelledby="cloudTitle">
+    <div class="modal-head">
+      <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+        <span id="cloudTitle">Cloud Video Vault</span>
+        <span class="pill" id="cloudStatusBadge">Checking...</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <button class="btn btn-sm btn-ghost" id="btnCloudAuth" title="Configure Studio Access Key">Key</button>
+        <button class="btn btn-sm btn-ghost" id="btnCloudRefresh" title="Refresh cloud videos">Refresh</button>
+        <button class="btn btn-ghost btn-sm btn-icon" id="btnCloseCloud">×</button>
+      </div>
+    </div>
+    <div class="modal-body">
+      <div class="cloud-toolbar">
+        <div class="segmented" role="group" aria-label="Filter cloud videos">
+          <button class="cloud-filter-btn active" data-filter="all">All</button>
+          <button class="cloud-filter-btn" data-filter="source">Uploads</button>
+          <button class="cloud-filter-btn" data-filter="export">Exports</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="pill" id="cloudSummary">0 videos • 0 B</span>
+          <input type="file" id="cloudFileInput" accept="video/*,image/*" multiple hidden>
+          <button class="btn btn-sm btn-primary" id="btnCloudUploadDirect">+ Upload to Cloud</button>
+        </div>
+      </div>
+
+      <div id="cloudAuthBar" hidden class="cloud-auth-bar">
+        <input type="password" class="input-text" id="cloudAccessKeyInput" placeholder="Enter STUDIO_ACCESS_KEY to unlock uploads/deletes...">
+        <button class="btn btn-sm btn-cyan" id="btnSaveCloudKey">Save Key</button>
+      </div>
+
+      <div id="cloudUploadWrap" hidden class="cloud-upload-box">
+        <div class="field-row">
+          <span class="media-progress-label" id="cloudUploadText">Uploading...</span>
+          <span class="field-val" id="cloudUploadPct">0%</span>
+        </div>
+        <div class="progress-track"><div class="progress-fill" id="cloudUploadFill"></div></div>
+      </div>
+
+      <div id="cloudPlayerWrap" hidden class="cloud-player-card">
+        <div class="cloud-player-head">
+          <span class="upload-name" id="cloudPlayerTitle">Video Preview</span>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <button class="btn btn-sm btn-cyan" id="btnCloudPlayerEdit">Edit in ASCII</button>
+            <a class="btn btn-sm" id="cloudPlayerDownload" download style="text-decoration:none;">Download</a>
+            <button class="btn btn-ghost btn-sm btn-icon" id="btnCloseCloudPlayer" title="Close player">×</button>
+          </div>
+        </div>
+        <video id="cloudVideoPlayer" class="cloud-video-el" controls playsinline preload="metadata"></video>
+      </div>
+
+      <div class="cloud-list" id="cloudVideoList">
+        <div class="cloud-empty">Loading cloud library...</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SNAPSHOT MODAL -->
+<div class="modal-backdrop" id="snapshotModal" hidden>
+  <div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="snapTitle">
+    <div class="modal-head">
+      <span id="snapTitle">Snapshot Captured</span>
+      <button class="btn btn-ghost btn-sm btn-icon" id="btnCloseSnapshot">×</button>
+    </div>
+    <div class="modal-body">
+      <img id="snapshotImg" alt="Captured ASCII frame" style="max-width:100%;max-height:60vh;object-fit:contain;background:#000;border-radius:6px;border:1px solid var(--border);">
+      <div style="font-size:12px;color:var(--fg-muted);">Your PNG snapshot was generated locally. Click Download PNG or right-click the image to save.</div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" id="btnCopySnapMeta">Copy Frame TXT</button>
+      <a class="btn btn-primary" id="snapshotDownload" download="ascii-magic-frame.png" style="text-decoration:none;">Download PNG</a>
+    </div>
+  </div>
+</div>
+
+<!-- KEYBOARD SHORTCUTS MODAL -->
+<div class="modal-backdrop" id="shortcutsModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="kbdTitle">
+    <div class="modal-head">
+      <span id="kbdTitle">ASCII Magic Keyboard Shortcuts</span>
+      <button class="btn btn-ghost btn-sm btn-icon" id="btnCloseShortcuts">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="kbd-grid">
+        <kbd>Space</kbd><span>Play / Pause playback</span>
+        <kbd>Ctrl+Z</kbd><span>Undo last edit</span>
+        <kbd>Ctrl+Y</kbd><span>Redo edit (or Ctrl+Shift+Z)</span>
+        <kbd>Delete</kbd><span>Delete selected cut, keyframe, or animation</span>
+        <kbd>I</kbd><span>Set Trim In point at playhead</span>
+        <kbd>O</kbd><span>Set Trim Out point at playhead</span>
+        <kbd>B</kbd><span>Split video clip at playhead</span>
+        <kbd>K</kbd><span>Add / remove Keyframe at playhead</span>
+        <kbd>← / →</kbd><span>Step backward / forward 1 frame (Shift = 1s)</span>
+        <kbd>Home / End</kbd><span>Jump to Trim In / Trim Out</span>
+        <kbd>C</kbd><span>Toggle Split Compare wipe</span>
+        <kbd>M</kbd><span>Toggle Full RGB / Monochrome</span>
+        <kbd>S</kbd><span>Capture PNG Snapshot</span>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

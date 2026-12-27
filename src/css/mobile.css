@@ -1,0 +1,245 @@
+/* CapCut Mobile Bottom Dock & Responsive Studio Breakpoints */
+
+.mobile-nav,
+.mobile-only-btn,
+.mobile-quick-actions {
+  display: none;
+}
+
+.mobile-nav-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--fg-muted);
+  font: 600 10px/1 var(--sans);
+  cursor: pointer;
+  padding: 4px 2px;
+  min-width: 0;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.14s, color 0.14s;
+}
+.mobile-nav-btn svg { width: 17px; height: 17px; flex-shrink: 0; }
+.mobile-nav-btn span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.mobile-nav-btn:hover { color: var(--fg); }
+.mobile-nav-btn.active {
+  color: var(--cyan);
+  background: rgba(34, 211, 238, 0.13);
+}
+
+/* Narrow Laptop / Landscape Tablet */
+@media (max-width: 1120px) and (min-width: 901px) {
+  .workspace { grid-template-columns: 230px minmax(0, 1fr) 288px; }
+  .workspace.hide-bin { grid-template-columns: 0px minmax(0, 1fr) 288px; }
+  .workspace.hide-inspector { grid-template-columns: 230px minmax(0, 1fr) 0px; }
+}
+
+/* Mobile & Portrait Tablet CapCut-Style Studio */
+@media (max-width: 900px) {
+  html, body {
+    height: 100dvh;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  .app-shell,
+  .app-shell.timeline-collapsed {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    width: 100vw;
+    overflow: hidden;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .topbar {
+    height: 44px;
+    min-height: 44px;
+    padding: 0 8px;
+    gap: 6px;
+    flex-shrink: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .topbar::-webkit-scrollbar { display: none; }
+  .topbar-left, .topbar-right { gap: 5px; flex-shrink: 0; }
+  .brand { padding-right: 6px; gap: 6px; }
+  .brand-tag,
+  #btnWebcam,
+  #demoSelect,
+  #toggleBin,
+  #toggleInspector,
+  #toggleTimeline,
+  #btnShortcuts,
+  #btnCopyText {
+    display: none;
+  }
+
+  .workspace,
+  .workspace.hide-bin,
+  .workspace.hide-inspector,
+  .workspace.hide-bin.hide-inspector {
+    flex: 1 1 0;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .monitor-pane {
+    order: 1;
+    flex: 1 1 0;
+    min-height: 165px;
+    overflow: hidden;
+  }
+
+  .monitor-header {
+    height: 32px;
+    padding: 0 8px;
+    gap: 5px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .monitor-header::-webkit-scrollbar { display: none; }
+  .monitor-stats .panel-title,
+  #hudFps {
+    display: none;
+  }
+  .segmented button { padding: 0 7px; font-size: 11px; }
+  #btnMonitorReAscii { padding: 0 7px; font-size: 11px; height: 22px; }
+  #zoomSelect { width: 56px !important; height: 22px !important; font-size: 11px !important; }
+
+  .stage-viewport {
+    flex: 1 1 0;
+    min-height: 115px;
+    padding: 6px;
+  }
+
+  .transport-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 38px;
+    padding: 0 8px;
+    gap: 4px;
+  }
+  .transport-center { gap: 4px; }
+  .transport-right { gap: 4px; }
+  .timecode { font-size: 11px; padding: 4px 6px; }
+  #btnSetIn,
+  #btnSetOut,
+  #statusText {
+    display: none;
+  }
+  #btnPlay { min-width: 60px !important; }
+  #speedSelect { width: 54px !important; font-size: 11px !important; }
+
+  /* Default mobile bottom dock = Timeline */
+  .panel-bin,
+  .panel-inspector {
+    display: none;
+  }
+
+  .timeline-dock {
+    flex: 0 0 clamp(174px, 33dvh, 220px);
+    width: 100%;
+  }
+
+  /* CapCut-style Bottom Tool Sheet when a tool tab is opened */
+  .app-shell.mobile-sheet-inspector .timeline-dock,
+  .app-shell.mobile-sheet-bin .timeline-dock {
+    display: none;
+  }
+
+  .app-shell.mobile-sheet-inspector .panel-inspector,
+  .app-shell.mobile-sheet-bin .panel-bin {
+    display: flex !important;
+    visibility: visible !important;
+    order: 2;
+    flex: 0 0 clamp(225px, 44dvh, 330px);
+    width: 100%;
+    border: 0;
+    border-top: 1px solid var(--border-strong);
+    box-shadow: 0 -10px 28px rgba(0, 0, 0, 0.45);
+  }
+
+  .panel-inspector .inspector-tabs { display: none; }
+  .mobile-only-btn { display: inline-flex; }
+  .mobile-quick-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .panel-scroll { padding: 10px; gap: 10px; -webkit-overflow-scrolling: touch; }
+
+  /* Compact Timeline on Phones */
+  .timeline-toolbar {
+    height: 34px;
+    padding: 0 8px;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .timeline-toolbar::-webkit-scrollbar { display: none; }
+  .timeline-toolbar .panel-title,
+  #trimSummary {
+    display: none;
+  }
+  .timeline-body {
+    grid-template-columns: 60px minmax(0, 1fr);
+  }
+  .track-headers,
+  .timeline-tracks {
+    grid-template-rows: 20px 42px 24px 28px 24px 26px;
+  }
+  .th-cell {
+    padding: 0 4px;
+    font-size: 9.5px;
+    justify-content: center;
+    gap: 3px;
+  }
+  .th-cell > span:first-child:not(.th-badge) { display: none; }
+  .th-cell.ruler-corner { font-size: 9px; letter-spacing: 0.02em; }
+
+  .trim-handle { width: 22px; margin-left: -11px; }
+  .kf-diamond { width: 14px; height: 14px; margin-left: -7px; margin-top: -7px; }
+  .seg-handle { width: 14px; }
+
+  /* Touch-friendly Range Thumbs */
+  input[type="range"] { min-height: 24px; }
+  input[type="range"]::-webkit-slider-thumb { width: 17px; height: 17px; }
+
+  /* Fixed Bottom CapCut Navigation Bar */
+  .mobile-nav {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    flex: 0 0 54px;
+    background: var(--bg-panel);
+    border-top: 1px solid var(--border-strong);
+    padding: 3px 3px;
+    gap: 2px;
+    z-index: 30;
+  }
+
+  .modal { max-width: calc(100vw - 20px); }
+  .modal-body { padding: 12px; gap: 10px; max-height: 78dvh; }
+}
+
+@media (max-width: 480px) {
+  .brand-text { display: none; }
+  .brand { border-right: 0; padding-right: 2px; }
+  .hide-xs { display: none; }
+  #btnSnapshot .btn-label,
+  #btnCloudVault .btn-label { display: none; }
+  #btnSnapshot,
+  #btnCloudVault { width: 28px; padding: 0; }
+  .divider-v { display: none; }
+  .timecode span.dur { display: none; }
+  #btnLoop { display: none; }
+  .btn-sm { padding: 0 6px; font-size: 11px; }
+}
