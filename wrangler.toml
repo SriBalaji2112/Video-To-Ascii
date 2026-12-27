@@ -1,0 +1,7 @@
+name = "ascii-magic-studio"
+compatibility_date = "2026-12-01"
+pages_build_output_dir = "."
+
+[[r2_buckets]]
+binding = "fkglbj0y"
+bucket_name = "ascii_magic_upload"
